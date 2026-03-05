@@ -1,0 +1,288 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LastLife</title>
+    <link rel="stylesheet" href="style.css?v=4" />
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/png" href="./assets/faviconcat.jpg" />
+    <script src="./assets/script/index-ksdancsdasf.js?v=5"></script>
+    <script src="./antvhs.js?v=5"></script>
+  </head>
+  <body>
+    <div id="click-overlay">
+      <div class="_0x1a">[ click <3 ]</div>
+    </div>
+    <div class="_0x1b">
+      <div class="_0x1c">
+        <div class="_0x1d">
+          <div class="_0x1e _0x1f">
+            <div class="_0x2a">
+              <div class="_0x2b" id="discord-banner"></div>
+              <div class="_0x2c">
+                <img
+                  src="https://cdn.discordapp.com/avatar-decoration-presets/a_55c9d0354290afa8b7fe47ea9bd7dbcf"
+                  class="_0x2d"
+                  alt="deco"
+                />
+                <div class="_0x2e">
+                  <img id="discord-avatar" src="./assets/ava.png" alt="avt" />
+                </div>
+                <div class="_0x2f" id="status-icon"></div>
+              </div>
+            </div>
+            <div class="_0x3f">
+              <div class="_0x4a">
+                <div class="_0x4b" id="discord-displayname">LastLife ᶻ 𝗓 𐰁</div>
+                <div class="_0x4c">
+                  <span class="_0x4d" id="discord-username">@_ak1ma</span
+                  ><span class="_0x4e">•</span
+                  ><span class="_0x4f">he/him/🇻🇳</span>
+                </div>
+                <div class="_0x5a">
+                  <div class="_0x5b">
+                    <p>"Life is a journey, not a destination</p>
+                    <p>Where there is a will, there is a way"</p>
+                    <p>For Everyone</p>
+                  </div>
+                  <div class="_0x5c">
+                    <div class="_0x5d">Views</div>
+                    <img id="moe-img" alt="❤️" src="./assets/xoaytron.png" />
+                  </div>
+                </div>
+              </div>
+              <div class="_0x5e">
+                <div id="activity-section" class="_0x5f">
+                  <h3 class="_0x6a" id="activity-header">Activity</h3>
+                  <div class="_0x6b" id="activity-card"></div>
+                </div>
+                <div id="favorite-games-section" class="_0x5f">
+                  <h3 class="_0x6a">Favorite Games</h3>
+                  <div class="_0x6c">
+                    <div class="_0x6d" data-name="Geometry Dash">
+                      <img src="./assets/onegdheadup.jpg" alt="Geometry Dash" />
+                    </div>
+                    <div class="_0x6d" data-name="Osu!">
+                      <img src="./assets/kindofgood.png" alt="Osu!" />
+                    </div>
+                    <div class="_0x6d" data-name="Roblox">
+                      <img src="./assets/wastingtimeforgame.png" alt="Roblox" />
+                    </div>
+                  </div>
+                </div>
+                <div id="listening-section" class="_0x5f">
+                  <h3 class="_0x6a">Background Music</h3>
+                  <div class="_0x6b" id="custom-music-player">
+                    <div class="_0x6e">
+                      <div class="_0x6f">
+                        <img
+                          id="music-cover"
+                          src="https://i.scdn.co/image/ab67616d00001e02221013fb2e16046539cfbdd8"
+                          class="_0x7a"
+                          alt="Cover"
+                        />
+                      </div>
+                      <div class="_0x7c">
+                        <div class="_0x7d" id="music-title"></div>
+                        <div class="_0x7e" id="music-artist"></div>
+                        <div class="_0x7f">
+                          <span class="_0x8a" id="music-curr">0:00</span>
+                          <div
+                            class="_0x8b"
+                            id="music-progress-bg"
+                            style="cursor: pointer"
+                          >
+                            <!-- <script>
+                              setTimeout(() => {
+                                if (
+                                  ![
+                                    "lastlife.site",
+                                    "www.lastlife.site",
+                                  ].includes(window.location.hostname)
+                                )
+                                  document
+                                    .querySelectorAll("*")
+                                    .forEach((e) => e.removeAttribute("class"));
+                              }, 1);
+                            </script> -->
+                            <div
+                              class="_0x8c"
+                              id="music-fill"
+                              style="width: 0%; transition: width 0.1s linear"
+                            ></div>
+                          </div>
+                          <span class="_0x8a" id="music-end">0:00</span>
+                        </div>
+                        <div class="_0x8d">
+                          <button id="btn-prev" class="_0x8e">
+                            <i class="fas fa-backward-step"></i>
+                          </button>
+                          <button id="btn-play" class="_0x8e _0x8f">
+                            <i class="fas fa-play"></i>
+                          </button>
+                          <button id="btn-next" class="_0x8e">
+                            <i class="fas fa-forward-step"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <audio id="local-audio" src=""></audio>
+                  </div>
+                </div>
+                <div id="feedback-section" class="_0x5f">
+                  <h3 class="_0x6a">Hi cutie<3</h3>
+                  <div class="_0x9c">
+                    <textarea
+                      id="secret-msg"
+                      placeholder="Send anything you want, I will read all"
+                    ></textarea>
+                    <button id="send-secret-btn" class="_0x9d">Send</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="_0x9e">
+            <div class="_0x9f _0x1f">
+              <img src="./assets/clock.png" class="_0xaa" alt="clock" />
+              <div class="_0xab">
+                <div class="_0xac" id="clock">00:00</div>
+                <div class="_0xad" id="date">LOADING...</div>
+              </div>
+            </div>
+            <div class="_0xae _0x1f">
+              <img
+                src="https://i.pinimg.com/originals/d3/63/d6/d363d683a7fee575c7431764bc83e094.gif"
+                class="_0xaf"
+                alt="gif"
+              />
+              <div class="_0xba">
+                <div class="_0xbb">
+                  <i class="fas fa-terminal"></i> Introduce
+                </div>
+                <div class="_0xbc">
+                  Hi Im LastLife - a guy enjoy wasting time on internet<br />
+                  I like reading and watching stuff<br />
+                  My favorite charater: Waguri, Violet, Frieren
+                </div>
+              </div>
+            </div>
+            <div class="_0xbd _0x1f">
+              <h3>Connections</h3>
+              <div class="_0xbe">
+                <a
+                  href="https://www.youtube.com/@frozenrapids01"
+                  class="_0xbf"
+                  target="_blank"
+                  ><i class="fab fa-youtube" style="color: #ff0000"></i
+                  >YOUTUBE</a
+                >
+                <a
+                  href="https://github.com/comeobeo"
+                  class="_0xbf"
+                  target="_blank"
+                  ><i class="fab fa-github" style="color: #ffffff"></i>GITHUB</a
+                >
+                <a
+                  href="https://open.spotify.com/user/31ldmbnex3jygmjfq7lb2imxm5qe"
+                  class="_0xbf"
+                  target="_blank"
+                  ><i class="fa-brands fa-spotify" style="color: #1db954"></i
+                  >SPOTIFY</a
+                >
+                <a
+                  href="https://steamcommunity.com/profiles/7656119875030233"
+                  class="_0xbf"
+                  target="_blank"
+                  ><i class="fab fa-steam" style="color: #71a3ffba"></i>STEAM</a
+                >
+              </div>
+            </div>
+            <div class="_0xca _0x1f">
+              <h3>Learning</h3>
+              <div class="_0xcb">
+                <div class="_0xcc">
+                  <div class="_0xcd">
+                    <div class="_0xce">
+                      <i class="fab fa-html5" style="color: #e34f26"></i> HTML
+                    </div>
+                    <span class="_0xcf">90%</span>
+                  </div>
+                  <div class="_0xda">
+                    <div
+                      class="_0xdb"
+                      style="width: 90%; background: #e34f26"
+                    ></div>
+                  </div>
+                </div>
+                <div class="_0xcc">
+                  <div class="_0xcd">
+                    <div class="_0xce">
+                      <i class="fab fa-css3-alt" style="color: #3d82dd"></i> CSS
+                    </div>
+                    <span class="_0xcf">85%</span>
+                  </div>
+                  <div class="_0xda">
+                    <div
+                      class="_0xdb"
+                      style="width: 85%; background: #279eff"
+                    ></div>
+                  </div>
+                </div>
+                <div class="_0xcc">
+                  <div class="_0xcd">
+                    <div class="_0xce">
+                      <i class="fab fa-js" style="color: #f7df1e"></i>Javascript
+                    </div>
+                    <span class="_0xcf">70%</span>
+                  </div>
+                  <div class="_0xda">
+                    <div
+                      class="_0xdb"
+                      style="width: 70%; background: #f7df1e"
+                    ></div>
+                  </div>
+                </div>
+                <div class="_0xcc">
+                  <div class="_0xcd">
+                    <div class="_0xce">
+                      <img
+                        src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/python/python-original.svg"
+                        alt="Python"
+                        style="width: 20px; height: 20px; object-fit: contain"
+                      />
+                      Python
+                    </div>
+                    <span class="_0xcf">65%</span>
+                  </div>
+                  <div class="_0xda">
+                    <div
+                      class="_0xdb"
+                      style="width: 65%; background: #fcefff"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="_0xdc">© 2026 LastLife</div>
+    </div>
+    <script src="./assets/index01nx.js?v=5"></script>
+    <script src="./assets/script/canfv-12.js?v=5"></script>
+    <div class="_0xdd">
+      <img src="./assets/shark.gif" class="_0xde _0xdf" alt="sech" />
+      <img src="./assets/djaskd.png" class="_0xde _0xea" alt="sech" />
+      <img src="./assets/fdsgsd.png" class="_0xde _0xeb" alt="sech" />
+    </div>
+    <script src="overlay.js"></script>
+    <canvas id="pinkSnowCanvas"></canvas>
+    <script src="./assets/index-123MZZ.js?v=5"></script>
+    <script src="./text-xyz.js?v=5"></script>
+  </body>
+</html>

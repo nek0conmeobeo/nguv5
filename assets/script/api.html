@@ -1,0 +1,303 @@
+function buildDashboardSocketUrl(){const
+protocol=window.location.protocol==='https:'?'wss':'ws';const
+token=encodeURIComponent(window.dashboardToken||'');return`${protocol}://${window.location.host}/ws/dashboard?token=${token}`;}
+function
+connectDashboardSocket(){if(websocketManuallyClosed)return;if(!window.dashboardToken){console.warn('Missing
+dashboard token for realtime updates');return;}
+if(dashboardSocket&&(dashboardSocket.readyState===WebSocket.OPEN||dashboardSocket.readyState===WebSocket.CONNECTING)){return;}
+try{const url=buildDashboardSocketUrl();dashboardSocket=new
+WebSocket(url);}catch(error){console.error('Unable to open realtime
+websocket',error);scheduleWebsocketReconnect();return;}
+dashboardSocket.addEventListener('open',handleDashboardSocketOpen);dashboardSocket.addEventListener('message',handleDashboardSocketMessage);dashboardSocket.addEventListener('close',handleDashboardSocketClose);dashboardSocket.addEventListener('error',handleDashboardSocketError);}
+function
+handleDashboardSocketOpen(){websocketConnected=true;websocketReconnectAttempts=0;if(websocketReconnectTimeoutId){clearTimeout(websocketReconnectTimeoutId);websocketReconnectTimeoutId=null;}
+pauseApiPolling();const
+position=getLocalCursorRealtimePosition();sendCursorUpdate({x:position.x,y:position.y,visible:position.visible!==false,reference:position.reference,page:getCurrentCursorPageSlug(),},{force:true});}
+function
+handleDashboardSocketClose(event){websocketConnected=false;clearRemoteCursors();resetRealtimeNotificationTracking();storedProfileSynced=false;if(event&&event.code===4401){websocketManuallyClosed=true;setPresenceLabel(translateUiString('ui.realtime.presence.auth_required','Realtime
+auth required'),0);return;}
+if(websocketManuallyClosed)return;setPresenceLabel(translateUiString('ui.realtime.presence.offline','Realtime
+offline'),0);const isOffline=typeof
+navigator!=='undefined'&&navigator.onLine===false;if(!isOffline){scheduleNextApiPoll(0);scheduleWebsocketReconnect();}}
+function handleDashboardSocketError(error){console.warn('Realtime socket
+error',error);} function
+scheduleWebsocketReconnect(){if(websocketManuallyClosed)return;if(websocketReconnectTimeoutId){clearTimeout(websocketReconnectTimeoutId);}
+websocketReconnectAttempts+=1;const
+delay=Math.min(window.WS_RECONNECT_BASE_DELAY*Math.pow(2,websocketReconnectAttempts-1),window.WS_MAX_RECONNECT_DELAY);websocketReconnectTimeoutId=setTimeout(()=>{websocketReconnectTimeoutId=null;connectDashboardSocket();},delay);}
+function handleDashboardSocketMessage(event){let
+payload;try{payload=JSON.parse(event.data);}catch(error){console.warn('Ignoring
+non-JSON realtime payload',error);return;} if(!payload||typeof
+payload!=='object')return;switch(payload.type){case'init':handleRealtimeInit(payload);break;case'dashboard':if(payload.payload){applyDashboardPayload(payload.payload,payload.reason||'ws');}
+break;case'presence':handlePresencePayload(payload);break;case'cursor':if(window.REALTIME_CURSORS_ENABLED){updateVisitorCursor(payload);}
+break;case'chat':if(window.REALTIME_CURSORS_ENABLED){updateCursorChatBubble(payload);}
+break;case'click':handleRemoteClick(payload);break;case'chat-control':handleChatControl(payload);break;case'chat-command':handleChatCommandFeedback(payload);break;case'effects-control':handleEffectsControl(payload);break;case'chat-config':handleChatConfig(payload);break;case'interaction':handleCursorInteractionPayload(payload);break;default:break;}}
+function
+handleRealtimeInit(message){resetRealtimeNotificationTracking();realtimeSelfId=message?.self?.id||null;realtimeSelfProfile=message?.self||null;try{if(realtimeSelfProfile&&message?.self){const
+incoming=message.self;if(incoming.github&&typeof
+incoming.github==='object'){realtimeSelfProfile.github=realtimeSelfProfile.github||incoming.github;realtimeSelfProfile.githubId=realtimeSelfProfile.githubId||incoming.github.id||incoming.github_id||incoming.github.login;realtimeSelfProfile.github_login=realtimeSelfProfile.github_login||incoming.github.login;}else{realtimeSelfProfile.githubId=realtimeSelfProfile.githubId||incoming.githubId||incoming.github_id||incoming.github_login;}}}catch(err){}
+cursorIdRevealEligible=Boolean(realtimeSelfProfile);installCursorIdRevealListeners();installCursorInteractionMenuListeners();setCursorIdRevealActive(false);if(Array.isArray(message?.users)){handlePresencePayload({online:message.online,users:message.users},{source:'init'});}else
+if(typeof
+message?.online==='number'){setPresenceLabel(formatPresenceLabel(message.online),message.online);}
+if(message?.chat){updateChatAvailability(message.chat.enabled!==false);if(typeof
+message.chat.livePreview==='boolean'){cursorChatLivePreviewEnabled=message.chat.livePreview;if(!cursorChatLivePreviewEnabled){lastTypingPreviewValue='';}}
+if(message.chat.imageUpload){updateCursorChatImageConfig(message.chat.imageUpload,{fromInit:true});}}
+if(message?.effects&&Object.prototype.hasOwnProperty.call(message.effects,'clickRipple')){updateClickRippleAvailability(message.effects.clickRipple!==false);}
+if(message?.dashboard){applyDashboardPayload(message.dashboard,'ws-init');}
+syncStoredCursorProfile();updateCursorChatNameplate();} function
+sendCursorUpdate({x,y,visible=true,reference,page}={},options={}){if(!window.REALTIME_CURSORS_ENABLED)return;if(!dashboardSocket||dashboardSocket.readyState!==WebSocket.OPEN)return;const
+now=typeof
+performance!=='undefined'?performance.now():Date.now();if(!options.force&&visible&&now-lastCursorSendTs<window.CURSOR_UPDATE_THROTTLE_MS){return;}
+lastCursorSendTs=now;const payload={type:'cursor',position:{}};if(typeof
+x==='number'){payload.position.x=clamp01(x);} if(typeof
+y==='number'){payload.position.y=clamp01(y);}
+if(reference){payload.position.reference=reference;} const
+slug=normalizePageSlug(typeof
+page==='string'?page:getCurrentCursorPageSlug());if(slug||lastCursorPageSlugSent){payload.position.page=slug;}
+lastCursorPageSlugSent=slug;if(visible===false){payload.position.visible=false;}
+try{dashboardSocket.send(JSON.stringify(payload));}catch(error){console.warn('Failed
+to send cursor update',error);}} function
+sendCursorChatMessage(message,options={}){if(!window.REALTIME_CURSORS_ENABLED)return
+false;if(!realtimeChatEnabled){notifyChatDisabled();return false;}
+if(!dashboardSocket||dashboardSocket.readyState!==WebSocket.OPEN)return
+false;const trimmed=typeof message==='string'?message.trim():'';const
+imageToken=typeof
+options.imageToken==='string'?options.imageToken:null;if(!trimmed&&!imageToken)return
+false;const isCommand=trimmed.startsWith('/');let
+commandSilenced=false;if(isCommand){maybePersistProfileFromCommand(trimmed);if(options.silentCommand){silentCommandFeedbackSkips+=1;commandSilenced=true;}}
+const
+payload={type:'chat',typing:false,};if(trimmed){payload.message=trimmed.slice(0,window.CURSOR_CHAT_CHAR_LIMIT);}
+if(imageToken){payload.imageToken=imageToken;}
+try{dashboardSocket.send(JSON.stringify(payload));if(trimmed&&!options.skipHistory){addCursorChatHistoryEntry(trimmed);}
+cursorTypingState=false;if(cursorTypingTimeoutId){clearTimeout(cursorTypingTimeoutId);cursorTypingTimeoutId=null;}
+return true;}catch(error){console.warn('Failed to send cursor chat
+payload',error);if(commandSilenced&&silentCommandFeedbackSkips>0){silentCommandFeedbackSkips-=1;}
+return false;}} function sendCursorCommand(commandText,options={}){const
+payload=typeof
+commandText==='string'?commandText.trim():'';if(!payload.startsWith('/')){return
+false;} return
+sendCursorChatMessage(payload,{skipHistory:true,silentCommand:true,...options});}
+function initRealtimeDashboard(){if(typeof window==='undefined')return;if(typeof
+WebSocket==='undefined'){console.warn('WebSocket is not supported in this
+browser, falling back to polling');scheduleNextApiPoll(0);return;}
+if(window.REALTIME_CURSORS_ENABLED){ensureCursorLayer();installClickRippleEffect();startLocalCursorTracking();installCursorChatShortcut();}else
+if(typeof document!=='undefined'){const
+layer=document.getElementById('realtimeCursorLayer');if(layer)layer.remove();}
+setPresenceLabel(translateUiString('ui.realtime.presence.connecting','Connecting...'),0);setPresenceLabel(translateUiString('ui.realtime.presence.connecting','Connecting...'),0);connectDashboardSocket();if(typeof
+window!=='undefined'){window.addEventListener('message',(event)=>{if(event.data?.type==='cursor-auth-success'||event.data?.type==='github-login-success'){console.log('GitHub
+Auth Success:
+Reconnecting...');if(dashboardSocket){websocketManuallyClosed=false;dashboardSocket.close();}else{connectDashboardSocket();}}});}}
+function getPresenceSoundKey(user){if(!user||typeof user!=='object')return
+null;if(user.id&&typeof user.id==='string'){return`id:${user.id}`;} const
+profileSignature=[user.name,user.color,user.icon].filter((value)=>typeof
+value==='string'&&value.trim().length).join('|');if(profileSignature){return`profile:${profileSignature}`;}
+if(typeof
+user.display==='number'&&Number.isFinite(user.display)){return`display:${user.display}`;}
+if(typeof
+user.display==='string'&&user.display.trim().length){return`display:${user.display.trim()}`;}
+return null;} function shouldPlayPresenceJoinSound(user){const
+key=getPresenceSoundKey(user);if(!key){return true;} const now=Date.now();const
+last=presenceJoinSoundCooldowns.get(key)||0;if(now-last<PRESENCE_JOIN_SOUND_COOLDOWN_MS){return
+  false;}
+  presenceJoinSoundCooldowns.set(key,now);if(presenceJoinSoundCooldowns.size
+  >200){presenceJoinSoundCooldowns.forEach((timestamp,storedKey)=>{if(now-timestamp>PRESENCE_JOIN_SOUND_COOLDOWN_MS*4){presenceJoinSoundCooldowns.delete(storedKey);}});}
+  return true;} function handlePresencePayload(payload,options={}){const
+  users=Array.isArray(payload?.users)?payload.users:[];const
+  online=Number(payload?.online??users.length)||0;const
+  isInitPayload=options?.source==='init';const previousUsers=new
+  Map(presenceUserCache);const joinedUsers=[];const leftUsers=[];const
+  nextUserIds=new Set();if(Array.isArray(payload?.users)){const previousIds=new
+  Set(presenceKnownUserIds);presenceKnownUserIds.clear();users.forEach((user)=>{if(user?.id){presenceKnownUserIds.add(user.id);nextUserIds.add(user.id);if(!isInitPayload&&user.id!==realtimeSelfId&&!previousUsers.has(user.id)){joinedUsers.push(user);}
+  presenceUserCache.set(user.id,user);}});previousUsers.forEach((cachedUser,id)=>{if(!nextUserIds.has(id)){presenceUserCache.delete(id);if(!isInitPayload&&id!==realtimeSelfId){leftUsers.push(cachedUser);}}});const
+  firstRealtimePresence=!isInitPayload&&!presenceNotificationsActive;if(firstRealtimePresence){presenceNotificationsActive=true;chatHydrationInProgress=false;}else
+  if(!isInitPayload&&presenceNotificationsActive){users.forEach((user)=>{if(!user?.id||user.id===realtimeSelfId)return;if(!previousIds.has(user.id)&&shouldPlayPresenceJoinSound(user)){playNotificationSound(PRESENCE_JOIN_SOUND_VOLUME,PRESENCE_JOIN_SOUND_SRC);}});}
+  const
+  shouldAnnouncePresence=!isInitPayload&&presenceNotificationsActive&&!firstRealtimePresence;if(shouldAnnouncePresence){joinedUsers.forEach((user)=>announcePresenceSystemMessage('join',user));leftUsers.forEach((user)=>announcePresenceSystemMessage('leave',user));}}
+  setPresenceLabel(formatPresenceLabel(online),online);maybeShowCursorHideTip(online);setTimeout(()=>{maybeShowChatShortcutPopup(online);},3000);if(window.REALTIME_CURSORS_ENABLED){const
+  activeIds=new
+  Set(users.map((user)=>user?.id).filter(Boolean));pruneCursorElements(activeIds);users.forEach((user)=>{if(!user?.id)return;if(user.id===realtimeSelfId){realtimeSelfProfile=user;}
+  const
+  element=visitorCursorElements.get(user.id);if(!element)return;if(user.color){element.style.setProperty('--cursor-color',user.color);}
+  const
+  label=element.querySelector('.cursor-label');applyCursorLabelContent(label,user);});}else
+  if(realtimeSelfId){const
+  match=users.find((user)=>user?.id===realtimeSelfId);if(match){realtimeSelfProfile=match;}}
+  updateCursorChatNameplate();} function hasDashboardApiData(){if(typeof
+  document==='undefined')return false;return
+  Boolean(Translator?.translations?.en?.api);} function
+  startProgressInterval(){if(progressIntervalId!==null||typeof
+  window==='undefined')return;if(!hasDashboardApiData())return;progressIntervalId=window.setInterval(updateProgress,1000);}
+  function
+  stopProgressInterval(){if(progressIntervalId===null)return;clearInterval(progressIntervalId);progressIntervalId=null;}
+  if(typeof
+  window!=='undefined'){window.sendCursorUpdate=sendCursorUpdate;window.sendCursorChatMessage=sendCursorChatMessage;window.sendCursorCommand=sendCursorCommand;window.startProgressInterval=startProgressInterval;window.stopProgressInterval=stopProgressInterval;}
+  let progressIntervalId=null;function
+  scheduleCursorReflow(reason='unknown'){if(!window.REALTIME_CURSORS_ENABLED)return;if(cursorReflowScheduled)return;const
+  runner=()=>{cursorReflowScheduled=false;reflowVisitorCursors(reason);};cursorReflowScheduled=true;if(typeof
+  window!=='undefined'&&typeof
+  window.requestAnimationFrame==='function'){window.requestAnimationFrame(runner);}else{setTimeout(runner,16);}}
+  function
+  reflowVisitorCursors(_reason='unknown'){if(!window.REALTIME_CURSORS_ENABLED)return;if(!visitorCursorElements.size)return;visitorCursorElements.forEach((element,userId)=>{if(!element||!userId)return;if(userId===realtimeSelfId)return;const
+  position=visitorCursorPositions.get(userId);if(!position)return;const
+  coords=resolveViewportPosition(position);applyCursorResolvedPosition(element,coords);element.dataset.cursorPinnedX=coords.pinnedX||'';element.dataset.cursorPinnedY=coords.pinnedY||'';applyCursorEdgeClasses(element,coords);});if(realtimeSelfId&&visitorCursorElements.has(realtimeSelfId)){syncSelfCursorElementFromLocalState();}}
+  function
+  installCursorReflowListeners(){if(!window.REALTIME_CURSORS_ENABLED)return;if(cursorReflowListenersInstalled)return;if(typeof
+  window==='undefined'||typeof
+  document==='undefined')return;cursorReflowListenersInstalled=true;const
+  passiveOpts={passive:true,capture:true};window.addEventListener('resize',()=>scheduleCursorReflow('resize'));window.addEventListener('orientationchange',()=>scheduleCursorReflow('orientation'));window.addEventListener('scroll',()=>scheduleCursorReflow('window-scroll'),passiveOpts);document.addEventListener('scroll',()=>scheduleCursorReflow('document-scroll'),passiveOpts);window.addEventListener('scroll',updateDisconnectedCursorPositions,passiveOpts);document.addEventListener('scroll',updateDisconnectedCursorPositions,passiveOpts);scheduleCursorReflow('init');}
+  let apiRetryCount=0;let apiPollTimeoutId=null;let isFetchingApi=false;let
+  apiAuthBlocked=false;let pendingUiRefresh=false;let
+  timeCounterIntervalId=null;let dashboardSocket=null;let
+  websocketReconnectAttempts=0;let websocketConnected=false;let
+  websocketManuallyClosed=false;let websocketReconnectTimeoutId=null;let
+  lastCursorSendTs=0;let cursorLayerElement=null;const visitorCursorElements=new
+  Map();const visitorCursorPositions=new Map();let
+  cursorReflowScheduled=false;let cursorReflowListenersInstalled=false;let
+  realtimeSelfId=null;let realtimeSelfProfile=null;let
+  localCursorTrackingReady=false;let lastPresenceState={label:'',count:0};let
+  cursorChatInput=null;let cursorChatInputWrapper=null;let
+  cursorChatNameplateEl=null;let cursorChatNameplateBadge=null;let
+  cursorChatNameplateIcon=null;let cursorChatNameplateInitial=null;let
+  cursorChatNameplateText=null;let cursorChatAttachmentsContainer=null;let
+  cursorChatAttachment=null;let
+  cursorChatImageUploadConfig={enabled:false,allowAll:false,maxBytes:0,maxDimension:0};let
+  cursorChatImageModal=null;let cursorChatImageModalImg=null;let
+  cursorChatImageModalCaption=null;let cursorChatImageModalVisible=false;let
+  cursorChatImageModalKeyHandlerInstalled=false;let
+  cursorChatImageModalPopHandlerInstalled=false;let
+  cursorChatImageModalHistoryActive=false;let cursorChatDock=null;let
+  cursorChatMobileToggle=null;let cursorChatReplyButton=null;let
+  cursorChatHideMessagesButton=null;let cursorChatMobilePanel=null;let
+  cursorChatMobileMessageList=null;let cursorChatMobilePanelOpen=false;let
+  cursorChatUnreadCount=0;let cursorChatUnreadBadge=null;let
+  cursorChatOnlineIndicator=null;let cursorChatMobilePreviewFeed=null;let
+  cornerChatHotkeyInstalled=false;let cursorChatMessagesHidden=false;let
+  cursorChatMessagesAutoHidden=false;let cursorChatOpen=false;let
+  cursorTypingState=false;let cursorTypingTimeoutId=null;let
+  lastTypingBroadcastTs=0;let cursorChatLivePreviewEnabled=false;let
+  lastTypingPreviewValue='';const
+  DISCONNECTED_CURSOR_CLEANUP_DELAY_MS=Math.max(window.CURSOR_CHAT_TTL_MS+5000,window.DISCONNECTED_CURSOR_CLEANUP_BASE_DELAY_MS);let
+  cursorIdleIntervalId=null;let realtimeCursorsHidden=false;let
+  cursorHideTipShown=false;let realtimeChatEnabled=true;let
+  chatShortcutPopupShown=false;let lastChatRateLimitNoticeTs=0;let
+  lastChatDisabledNoticeTs=0;let cursorChatHistory=[];let
+  cursorChatHistoryIndex=-1;let cursorChatDraftValue='';let
+  cachedCursorProfile=null;let storedProfileSynced=false;let
+  silentCommandFeedbackSkips=0;let clickRippleEnabled=true;let
+  clickRippleHandlerInstalled=false;let lastClickSendTs=0;let
+  localCursorScreenPosition={x:null,y:null};let
+  localCursorRealtimePosition={x:0.5,y:0.5,reference:'viewport',visible:false,};let
+  cursorLabelTickerId=null;let cursorPageWatcherId=null;let
+  lastDetectedCursorPageSlug='';let lastCursorPageSlugSent='';let
+  cursorIdRevealEligible=false;let cursorIdRevealActive=false;let
+  cursorIdRevealListenersInstalled=false;const presenceUserCache=new Map();let
+  lastActivitiesRenderSignature='';let lastActivitiesHtmlSignature='';const
+  cursorInviteCountdowns=new Map();const disconnectedCursorCleanupTimers=new
+  WeakMap();let cursorInteractionMenuListenersInstalled=false;let
+  cursorActionMenuEl=null;let cursorActionMenuTargetId=null;let
+  cursorActionMenuTargetName='';let cursorActionMenuHideTimeoutId=null;let
+  cursorActionMenuPinnedRect=null;let cursorActionMenuPinnedElement=null;const
+  cursorHighFiveEffects=new Map();const cursorHighlightEffects=new Map();const
+  cursorRpsChoiceEffects=new Map();let cursorDecorationTickerId=null;const
+  ticTacToeGames=new Map();const rpsGames=new Map();const chessGames=new
+  Map();const chessSelections=new Map();const chessPromotionPickers=new
+  Map();const chessClockTimers=new Map();const cursorInteractionInvites=new
+  Map();const cursorInteractionModals=new Map();const
+  cursorInteractionPanels=new Map();const cornerChatMinigameCleanupTimers=new
+  Map();const cornerChatPinnedMinigames=new Set();const
+  cornerChatAutoSuppressedMinigames=new Set();const
+  cursorChatMobilePreviewTimers=new Map();let cursorGamePanelRoot=null;const
+  lastModuleUpdateTimestamps={playlists:0,shikimori:0,github:0,serverStatus:0,};function
+  runUpdateIfAllowed(name,fn){try{const now=Date.now();const
+  normalized=String(name).replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/[^A-Za-z0-9_]/g,'_').toUpperCase();const
+  keyName=`UPDATE_MIN_INTERVAL_${normalized}_MS`;const
+  minInterval=Number(window[keyName]||window.UPDATE_MIN_INTERVAL_DEFAULT_MS||1000);const
+  lastTs=Number(lastModuleUpdateTimestamps[name]||0);if(now-lastTs<minInterval){return;}
+  lastModuleUpdateTimestamps[name]=now;fn();}catch(err){console.warn('runUpdateIfAllowed
+  error for',name,err);}} function
+  runAllDataBindings(){try{updateApiElements();runUpdateIfAllowed('playlists',updatePlaylists);runUpdateIfAllowed('shikimori',updateShikimori);runUpdateIfAllowed('serverStatus',updateServerStatus);runUpdateIfAllowed('github',updateGithub);updateActivities();updateTimers();setTimeout(()=>{if(lastTranslatedThruBindTime===null||Date.now()-lastTranslatedThruBindTime>15000){const
+  translator=Translator;if(translator&&translator.initialized&&typeof
+  translator.translatePage==='function'){translator.translatePage();lastTranslatedThruBindTime=Date.now();}}},1000);}catch(err){console.error('Failed
+  to refresh dashboard bindings:',err);}} function
+  scheduleBindingUpdate(_reason){if(pendingUiRefresh)return;pendingUiRefresh=true;requestAnimationFrame(()=>{pendingUiRefresh=false;runAllDataBindings();});}
+  async function updateApi(){try{if(isFetchingApi)return;if(typeof
+  navigator!=='undefined'&&navigator.onLine===false){console.warn('Offline
+  detected: skipping API fetch');return;} isFetchingApi=true;let
+  usedInitialData=false;if(window.initialDashboardData&&!Translator.translations.en.api){console.log('Using
+  pre-served initial dashboard
+  data');applyDashboardPayload(window.initialDashboardData,'initial-api-data');console.log('Used
+  pre-served initial dashboard data');apiRetryCount=0;usedInitialData=true;}
+  if(!usedInitialData){const
+  headers={};if(window.dashboardToken){headers['Authorization']=`Bearer
+  ${window.dashboardToken}`;} const response=await
+  fetch('/api/dashboard',{headers});if(response.status===401){apiAuthBlocked=true;pauseApiPolling();try{if(typeof
+  showPopup==='function')
+  showPopup('{{i18n.ui.api.401_dashboard}}',null,null,false,70000);}catch(e){console.warn('showPopup()
+  call failed or missing:',e);} return;} if(!response.ok){throw new Error(`HTTP
+  ${response.status}: ${response.statusText}`);} const data=await
+  response.json();applyDashboardPayload(data,'api-data');apiRetryCount=0;}}catch(error){console.error('Failed
+  to fetch dashboard
+  data:',error);if(apiRetryCount<window.MAX_API_RETRIES){apiRetryCount++;const
+  delay=window.API_RETRY_DELAYS[Math.min(apiRetryCount-1,window.API_RETRY_DELAYS.length-1)];console.log(`Retrying
+  API call in ${delay}ms (attempt
+  ${apiRetryCount}/${window.MAX_API_RETRIES})`);}else{console.error('Max API
+  retry attempts reached, giving
+  up');apiRetryCount=0;}}finally{isFetchingApi=false;if(apiRetryCount===0){startProgressInterval();}
+  if(apiAuthBlocked){pauseApiPolling();return;} if(typeof
+  navigator!=='undefined'&&navigator.onLine===false){return;} const
+  baseDelay=apiRetryCount===0?5000:window.API_RETRY_DELAYS[Math.min(apiRetryCount-1,window.API_RETRY_DELAYS.length-1)];const
+  shouldSlowDown=typeof
+  document!=='undefined'&&document.visibilityState==='hidden';const
+  nextDelay=shouldSlowDown?Math.max(baseDelay,window.BACKGROUND_POLL_DELAY):baseDelay;scheduleNextApiPoll(nextDelay);}}
+  document.addEventListener('DOMContentLoaded',()=>{initRealtimeDashboard();updateApi();setTimeout(()=>{scheduleBindingUpdate('dom-ready');},1000);startDashboardIntervals();if(document.visibilityState==='hidden'){stopDashboardIntervals();}
+  ensureCursorChatMobileToggle();updateCursorChatMobileToggleState();});if(typeof
+  document!=='undefined'){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){}else{startDashboardIntervals();scheduleBindingUpdate('visibility-visible');}});}
+  if(typeof
+  window!=='undefined'){try{realtimeCursorsHidden=window.localStorage?.getItem(window.CURSOR_VISIBILITY_STORAGE_KEY)==='1';}catch(err){realtimeCursorsHidden=false;}
+  try{cursorHideTipShown=window.localStorage?.getItem(window.CURSOR_TIP_STORAGE_KEY)==='1';}catch(err){cursorHideTipShown=false;}
+  try{cursorChatMessagesHidden=window.localStorage?.getItem(window.CURSOR_CHAT_HIDE_MESSAGES_STORAGE_KEY)==='1';}catch(err){cursorChatMessagesHidden=false;}
+  window.isRealtimeCursorsHidden=()=>realtimeCursorsHidden;setTimeout(()=>{window.addEventListener('resize',refreshCornerChatMask);window.addEventListener('orientationchange',refreshCornerChatMask);window.addEventListener('resize',()=>repositionCursorGamePanels());window.addEventListener('orientationchange',()=>repositionCursorGamePanels());},1000);}
+  if(typeof
+  document!=='undefined'){setTimeout(()=>{applyCursorChatMessagesHiddenState();},1000);}
+  function
+  setPresenceLabel(label,count){lastPresenceState={label:label||'',count:Number(count)||0};if(!document?.Translator?.translations?.en)return;ensurePath(document,'Translator.translations.en.api.modules.misc',{});Translator.translations.en.api.modules.misc.online_status=lastPresenceState.label;Translator.translations.en.api.modules.misc.online_count=lastPresenceState.count;scheduleBindingUpdate('presence');updateCursorChatOnlineIndicator();}
+  function
+  rehydratePresenceLabel(){if(!lastPresenceState.label)return;if(!document?.Translator?.translations?.en)return;ensurePath(document,'Translator.translations.en.api.modules.misc',{});Translator.translations.en.api.modules.misc.online_status=lastPresenceState.label;Translator.translations.en.api.modules.misc.online_count=lastPresenceState.count;updateCursorChatOnlineIndicator();}
+  function formatPresenceLabel(count){const safeCount=Number(count)||0;const
+  templateKey=safeCount===1?'ui.realtime.presence.label.singular':'ui.realtime.presence.label.plural';const
+  fallback=safeCount===1?'%count% visitor online':'%count% visitors
+  online';const template=translateUiString(templateKey,fallback);return
+  template.replace('%count%',safeCount);} function
+  applyDashboardPayload(data,reason){console.log('Applying dashboard
+  payload:',reason);if(!data||typeof
+  data!=='object')return;ensurePath(document,'Translator.translations.en.api',{});Translator.translations.en.api.timestamp=data.timestamp;ensurePath(document,'Translator.translations.en.api.modules',{});if(data.modules){Object.keys(data.modules).forEach((moduleKey)=>{Translator.translations.en.api.modules[moduleKey]=data.modules[moduleKey];});}
+  const
+  existingMisc=Translator.translations.en.api.misc||{};Translator.translations.en.api.misc=Object.assign({},existingMisc,data.misc||{});rehydratePresenceLabel();scheduleBindingUpdate(`dashboard-${reason
+  || 'update'}`);updateProgress();} function startDashboardIntervals(){if(typeof
+  window==='undefined')return;if(timeCounterIntervalId===null){timeCounterIntervalId=setInterval(timeCounter,900);}
+  startProgressInterval();} function
+  stopDashboardIntervals(){if(timeCounterIntervalId!==null){clearInterval(timeCounterIntervalId);timeCounterIntervalId=null;}
+  stopProgressInterval();} let lastTranslatedThruBindTime=null;if(typeof
+  document!=='undefined'){document.addEventListener('pointerenter',(event)=>{const
+  target=event.target;if(!(target instanceof
+  Element))return;if(target.closest('[data-tooltip="activities"]')){scheduleBindingUpdate('activities-hover');}},{passive:true,capture:true});}
+  function
+  scheduleNextApiPoll(delayMs){if(apiPollTimeoutId){clearTimeout(apiPollTimeoutId);apiPollTimeoutId=null;}
+  apiPollTimeoutId=setTimeout(()=>{updateApi();},Math.max(0,Number(delayMs)||0));}
+  function
+  pauseApiPolling(){if(apiPollTimeoutId){clearTimeout(apiPollTimeoutId);apiPollTimeoutId=null;}}
+  if(typeof
+  window!=='undefined'){window.addEventListener('online',()=>{console.log('Network
+  online');if(!apiAuthBlocked){console.log('Resuming API
+  polling');apiRetryCount=0;scheduleNextApiPoll(0);}else{console.warn('API
+  polling remains blocked due to auth (401)');}
+  if(!websocketConnected&&!websocketManuallyClosed){scheduleWebsocketReconnect();}});window.addEventListener('offline',()=>{console.warn('Network
+  offline: pausing API
+  polling');pauseApiPolling();if(dashboardSocket&&dashboardSocket.readyState===WebSocket.OPEN){try{dashboardSocket.close();}catch(error){console.warn('Failed
+  to close realtime socket',error);}}});} if(typeof
+  window!=='undefined'){window.scheduleBindingUpdate=scheduleBindingUpdate;window.setPresenceLabel=setPresenceLabel;window.formatPresenceLabel=formatPresenceLabel;window.applyDashboardPayload=applyDashboardPayload;}
+  document.addEventListener('DOMContentLoaded',()=>{try{console.log('Initializing
+  cursor reflow
+  listeners');applyDashboardPayload(window.initialDashboardData,'initial-api-data');}catch(err){console.error('Failed
+  to initialize cursor reflow
+  listeners:',err);}});</PRESENCE_JOIN_SOUND_COOLDOWN_MS){return
+>
